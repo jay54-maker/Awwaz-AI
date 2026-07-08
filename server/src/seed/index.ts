@@ -1,0 +1,647 @@
+import mongoose from 'mongoose';
+import { connectDatabase } from '../database/connect.js';
+import { Scheme } from '../models/scheme.model.js';
+
+interface SchemeSeed {
+  name: string;
+  slug: string;
+  category: string;
+  description: string;
+  state: string;
+  benefits: string[];
+  eligibilityRules: {
+    summary: string;
+    criteria: string[];
+  };
+  requiredDocuments: string[];
+  applicationSteps: string[];
+  officialWebsite: string;
+  isCentralScheme: boolean;
+  incomeLimit?: number;
+  minimumAge?: number;
+  maximumAge?: number;
+  occupation?: string[];
+  gender?: 'Any' | 'Male' | 'Female' | 'Other';
+  student?: boolean;
+  farmer?: boolean;
+  widow?: boolean;
+  disability?: boolean;
+  landOwner?: boolean;
+  caste?: string[];
+  documents?: string[];
+}
+
+const identityDocuments = ['Aadhaar card', 'Address proof', 'Bank account details', 'Mobile number'];
+const incomeDocuments = ['Income certificate', 'Aadhaar card', 'Bank account details', 'Address proof'];
+const educationDocuments = ['Aadhaar card', 'Income certificate', 'Previous marksheet', 'Bank account details'];
+const farmerDocuments = ['Aadhaar card', 'Land records', 'Bank account details', 'Farmer registration details'];
+
+const schemes: SchemeSeed[] = [
+  {
+    name: 'PM Kisan Samman Nidhi',
+    slug: 'pm-kisan-samman-nidhi',
+    category: 'Agriculture',
+    description: 'Direct income support for eligible small and marginal farmer families across India.',
+    state: 'All India',
+    benefits: ['Rs 6,000 per year in three instalments', 'Direct benefit transfer to bank account'],
+    eligibilityRules: {
+      summary: 'For eligible farmer families with cultivable landholding.',
+      criteria: ['Applicant should be a farmer family', 'Applicant should have cultivable land records', 'Bank account should be linked for DBT'],
+    },
+    requiredDocuments: farmerDocuments,
+    applicationSteps: ['Register through PM-Kisan portal or CSC', 'Submit land and Aadhaar details', 'Complete state verification', 'Track beneficiary status online'],
+    officialWebsite: 'https://pmkisan.gov.in/',
+    isCentralScheme: true,
+    farmer: true,
+    landOwner: true,
+    occupation: ['Farmer'],
+  },
+  {
+    name: 'Ayushman Bharat Pradhan Mantri Jan Arogya Yojana',
+    slug: 'ayushman-bharat-pmjay',
+    category: 'Healthcare',
+    description: 'Health assurance scheme providing cashless hospital treatment for eligible families.',
+    state: 'All India',
+    benefits: ['Health cover up to Rs 5 lakh per family per year', 'Cashless treatment at empanelled hospitals'],
+    eligibilityRules: {
+      summary: 'Eligibility is based on deprivation and occupational criteria from official beneficiary data.',
+      criteria: ['Family should be listed in eligible beneficiary database', 'Treatment should be taken at an empanelled hospital'],
+    },
+    requiredDocuments: ['Aadhaar card', 'Ration card or family ID', 'Mobile number', 'PM-JAY card if available'],
+    applicationSteps: ['Check eligibility on PM-JAY portal', 'Complete eKYC', 'Generate Ayushman card', 'Use card at empanelled hospital'],
+    officialWebsite: 'https://beneficiary.nha.gov.in/',
+    isCentralScheme: true,
+    incomeLimit: 250000,
+  },
+  {
+    name: 'Pradhan Mantri Awas Yojana',
+    slug: 'pradhan-mantri-awas-yojana',
+    category: 'Housing',
+    description: 'Housing assistance for eligible urban and rural households without a pucca house.',
+    state: 'All India',
+    benefits: ['Financial assistance for house construction', 'Interest subsidy for eligible home loans'],
+    eligibilityRules: {
+      summary: 'For households that do not own a pucca house and meet official income/category conditions.',
+      criteria: ['Applicant should not own a pucca house', 'Household income should fit the applicable category', 'Applicant should meet PMAY urban or rural rules'],
+    },
+    requiredDocuments: [...identityDocuments, 'Income certificate', 'Property or land documents'],
+    applicationSteps: ['Select PMAY Urban or Gramin route', 'Submit household and income details', 'Upload required documents', 'Track application status online'],
+    officialWebsite: 'https://pmaymis.gov.in/',
+    isCentralScheme: true,
+    incomeLimit: 1800000,
+  },
+  {
+    name: 'Pradhan Mantri Fasal Bima Yojana',
+    slug: 'pm-fasal-bima-yojana',
+    category: 'Agriculture',
+    description: 'Crop insurance scheme protecting farmers against notified crop losses due to natural risks.',
+    state: 'All India',
+    benefits: ['Low premium crop insurance', 'Claim support for notified crop loss', 'Coverage for prevented sowing and post-harvest losses'],
+    eligibilityRules: {
+      summary: 'For farmers growing notified crops in notified areas during the season.',
+      criteria: ['Applicant should be a farmer', 'Crop and area should be notified', 'Application should be submitted within season deadline'],
+    },
+    requiredDocuments: [...farmerDocuments, 'Crop sowing certificate'],
+    applicationSteps: ['Check notified crop and season', 'Apply through bank, CSC, or portal', 'Pay farmer premium', 'Report crop loss within timeline'],
+    officialWebsite: 'https://pmfby.gov.in/',
+    isCentralScheme: true,
+    farmer: true,
+    occupation: ['Farmer'],
+  },
+  {
+    name: 'Soil Health Card Scheme',
+    slug: 'soil-health-card-scheme',
+    category: 'Agriculture',
+    description: 'Soil testing support that helps farmers understand nutrient status and crop-wise recommendations.',
+    state: 'All India',
+    benefits: ['Soil nutrient report', 'Crop-wise fertilizer recommendations', 'Improved input planning'],
+    eligibilityRules: {
+      summary: 'For farmers seeking soil testing and advisory support.',
+      criteria: ['Applicant should be a farmer', 'Soil sample should be collected as per local agriculture department process'],
+    },
+    requiredDocuments: ['Farmer ID if available', 'Land details', 'Mobile number'],
+    applicationSteps: ['Contact local agriculture office or soil testing centre', 'Submit soil sample', 'Receive soil health card', 'Follow recommendations'],
+    officialWebsite: 'https://soilhealth.dac.gov.in/',
+    isCentralScheme: true,
+    farmer: true,
+    occupation: ['Farmer'],
+  },
+  {
+    name: 'PM Vishwakarma',
+    slug: 'pm-vishwakarma',
+    category: 'Skill Development',
+    description: 'Support scheme for traditional artisans and craftspeople through training, toolkit, credit, and market linkage.',
+    state: 'All India',
+    benefits: ['Skill training stipend', 'Toolkit incentive', 'Collateral-free credit support', 'Digital transaction incentives'],
+    eligibilityRules: {
+      summary: 'For eligible traditional artisans and craftspeople working with hands and tools.',
+      criteria: ['Applicant should be engaged in a notified traditional trade', 'Minimum age should be 18 years', 'Applicant should not have taken similar government credit benefit recently'],
+    },
+    requiredDocuments: [...identityDocuments, 'Occupation proof if available'],
+    applicationSteps: ['Register on PM Vishwakarma portal through CSC', 'Complete verification', 'Attend training', 'Apply for toolkit and credit benefits'],
+    officialWebsite: 'https://pmvishwakarma.gov.in/',
+    isCentralScheme: true,
+    minimumAge: 18,
+    occupation: ['Artisan', 'Craftsperson', 'Worker'],
+  },
+  {
+    name: 'Pradhan Mantri Mudra Yojana',
+    slug: 'pradhan-mantri-mudra-yojana',
+    category: 'Entrepreneurship',
+    description: 'Loan support for micro and small non-corporate businesses through Shishu, Kishor, and Tarun categories.',
+    state: 'All India',
+    benefits: ['Collateral-free loans up to Rs 10 lakh', 'Support for micro-enterprise expansion'],
+    eligibilityRules: {
+      summary: 'For non-farm income-generating micro and small business activities.',
+      criteria: ['Applicant should run or plan an eligible micro business', 'Business should be non-corporate and non-farm', 'Bank appraisal is required'],
+    },
+    requiredDocuments: [...identityDocuments, 'Business plan', 'Business proof if available'],
+    applicationSteps: ['Prepare business details', 'Approach bank, NBFC, or MFI', 'Submit loan application and KYC', 'Complete lender appraisal'],
+    officialWebsite: 'https://www.mudra.org.in/',
+    isCentralScheme: true,
+    minimumAge: 18,
+    occupation: ['Business', 'Self-employed'],
+  },
+  {
+    name: 'Skill India Mission',
+    slug: 'skill-india-mission',
+    category: 'Skill Development',
+    description: 'Skill training ecosystem for youth and workers to improve employability and livelihood opportunities.',
+    state: 'All India',
+    benefits: ['Short-term skill training', 'Certification', 'Placement and apprenticeship support where available'],
+    eligibilityRules: {
+      summary: 'For youth and workers seeking recognized skill training.',
+      criteria: ['Applicant should meet course-specific age and education criteria', 'Training centre availability is required'],
+    },
+    requiredDocuments: ['Aadhaar card', 'Education proof', 'Mobile number', 'Bank account details'],
+    applicationSteps: ['Find eligible training course', 'Register on Skill India portal or training centre', 'Complete training', 'Receive certificate'],
+    officialWebsite: 'https://www.skillindiadigital.gov.in/',
+    isCentralScheme: true,
+    minimumAge: 15,
+    occupation: ['Student', 'Worker', 'Unemployed'],
+  },
+  {
+    name: 'Pradhan Mantri Jan Dhan Yojana',
+    slug: 'pradhan-mantri-jan-dhan-yojana',
+    category: 'Financial Inclusion',
+    description: 'Basic savings bank account scheme for financial inclusion and access to DBT benefits.',
+    state: 'All India',
+    benefits: ['Zero-balance bank account', 'RuPay debit card', 'Access to DBT, insurance, and overdraft features as applicable'],
+    eligibilityRules: {
+      summary: 'For residents who need access to basic banking services.',
+      criteria: ['Applicant should satisfy bank KYC requirements', 'Applicant should not already have a similar basic account if restricted by bank rules'],
+    },
+    requiredDocuments: ['Aadhaar card', 'Address proof', 'Passport-size photograph'],
+    applicationSteps: ['Visit bank branch or banking correspondent', 'Submit KYC documents', 'Open basic savings account', 'Activate RuPay card if issued'],
+    officialWebsite: 'https://pmjdy.gov.in/',
+    isCentralScheme: true,
+  },
+  {
+    name: 'National Scholarship Portal Schemes',
+    slug: 'national-scholarship-portal',
+    category: 'Education',
+    description: 'Single-window access to central scholarships for eligible students across categories and education levels.',
+    state: 'All India',
+    benefits: ['Scholarship amount as per selected scheme', 'Online application and tracking', 'Direct benefit transfer'],
+    eligibilityRules: {
+      summary: 'For students meeting course, category, income, and academic performance criteria of the selected scholarship.',
+      criteria: ['Applicant should be a student', 'Income limit should match selected scholarship', 'Institute and documents should be verified'],
+    },
+    requiredDocuments: educationDocuments,
+    applicationSteps: ['Register on NSP', 'Select eligible scholarship', 'Fill academic and bank details', 'Submit for institute verification'],
+    officialWebsite: 'https://scholarships.gov.in/',
+    isCentralScheme: true,
+    incomeLimit: 250000,
+    student: true,
+    occupation: ['Student'],
+  },
+  {
+    name: 'Atal Pension Yojana',
+    slug: 'atal-pension-yojana',
+    category: 'Pension',
+    description: 'Pension scheme for workers in the unorganized sector with guaranteed pension after 60 years.',
+    state: 'All India',
+    benefits: ['Guaranteed pension from Rs 1,000 to Rs 5,000 per month', 'Auto-debit contribution facility'],
+    eligibilityRules: {
+      summary: 'For eligible bank account holders in the prescribed age group.',
+      criteria: ['Applicant age should be between 18 and 40 years', 'Applicant should have a savings bank account', 'Applicant should satisfy scheme rules for taxpayer status'],
+    },
+    requiredDocuments: ['Aadhaar card', 'Savings bank account details', 'Mobile number'],
+    applicationSteps: ['Visit bank or use digital banking channel', 'Choose pension amount', 'Authorize auto-debit', 'Keep contributions active'],
+    officialWebsite: 'https://www.npscra.nsdl.co.in/scheme-details.php',
+    isCentralScheme: true,
+    minimumAge: 18,
+    maximumAge: 40,
+  },
+  {
+    name: 'Pradhan Mantri Ujjwala Yojana',
+    slug: 'pradhan-mantri-ujjwala-yojana',
+    category: 'Energy',
+    description: 'LPG connection support for eligible women from poor households.',
+    state: 'All India',
+    benefits: ['Deposit-free LPG connection', 'Support for first refill and stove as per current rules'],
+    eligibilityRules: {
+      summary: 'For eligible adult women from poor households without an LPG connection.',
+      criteria: ['Applicant should be an adult woman', 'Household should not already have LPG connection', 'Applicant should meet eligible category criteria'],
+    },
+    requiredDocuments: ['Aadhaar card', 'Ration card', 'Bank account details', 'Address proof'],
+    applicationSteps: ['Apply through LPG distributor or portal', 'Submit KYC and household details', 'Complete verification', 'Receive LPG connection'],
+    officialWebsite: 'https://www.pmuy.gov.in/',
+    isCentralScheme: true,
+    minimumAge: 18,
+    gender: 'Female',
+    incomeLimit: 250000,
+  },
+  {
+    name: 'Sukanya Samriddhi Yojana',
+    slug: 'sukanya-samriddhi-yojana',
+    category: 'Savings',
+    description: 'Small savings scheme for long-term education and marriage expenses of a girl child.',
+    state: 'All India',
+    benefits: ['Government-backed savings account', 'Tax benefits as applicable', 'Attractive interest rate notified periodically'],
+    eligibilityRules: {
+      summary: 'For a girl child below the prescribed age, opened by parent or guardian.',
+      criteria: ['Girl child should generally be below 10 years at account opening', 'Guardian should submit required KYC', 'Deposit should follow scheme limits'],
+    },
+    requiredDocuments: ['Birth certificate of girl child', 'Guardian Aadhaar card', 'Address proof', 'Photograph'],
+    applicationSteps: ['Visit post office or authorized bank', 'Submit account opening form', 'Provide KYC and birth certificate', 'Make initial deposit'],
+    officialWebsite: 'https://www.indiapost.gov.in/Financial/Pages/Content/Post-Office-Saving-Schemes.aspx',
+    isCentralScheme: true,
+    maximumAge: 10,
+    gender: 'Female',
+  },
+  {
+    name: 'Stand Up India',
+    slug: 'stand-up-india',
+    category: 'Entrepreneurship',
+    description: 'Bank loan support for SC, ST, and women entrepreneurs setting up greenfield enterprises.',
+    state: 'All India',
+    benefits: ['Bank loans between Rs 10 lakh and Rs 1 crore', 'Support for greenfield enterprises'],
+    eligibilityRules: {
+      summary: 'For SC/ST or women entrepreneurs setting up a first-time enterprise.',
+      criteria: ['Applicant should be SC, ST, or woman entrepreneur', 'Applicant should be at least 18 years old', 'Enterprise should be greenfield in manufacturing, services, trading, or allied agriculture'],
+    },
+    requiredDocuments: [...identityDocuments, 'Caste certificate if applicable', 'Business plan'],
+    applicationSteps: ['Register on Stand Up India portal', 'Prepare project details', 'Connect with lender', 'Complete bank appraisal and sanction'],
+    officialWebsite: 'https://www.standupmitra.in/',
+    isCentralScheme: true,
+    minimumAge: 18,
+    caste: ['SC', 'ST'],
+    occupation: ['Business', 'Entrepreneur'],
+  },
+  {
+    name: 'Digital India Programme',
+    slug: 'digital-india-programme',
+    category: 'Digital Services',
+    description: 'Umbrella programme enabling access to digital infrastructure, public digital services, and digital empowerment.',
+    state: 'All India',
+    benefits: ['Access to digital public services', 'Digital literacy and service delivery support', 'Online certificates and applications'],
+    eligibilityRules: {
+      summary: 'Citizens can use available digital services subject to service-specific rules.',
+      criteria: ['Applicant should meet service-specific requirements', 'Digital identity or mobile verification may be required'],
+    },
+    requiredDocuments: ['Aadhaar card if required', 'Mobile number', 'Service-specific documents'],
+    applicationSteps: ['Visit relevant Digital India service portal', 'Select service', 'Complete authentication', 'Submit application or request'],
+    officialWebsite: 'https://www.digitalindia.gov.in/',
+    isCentralScheme: true,
+  },
+  {
+    name: 'Mahatma Jyotirao Phule Jan Arogya Yojana',
+    slug: 'mahatma-jyotirao-phule-jan-arogya-yojana',
+    category: 'Healthcare',
+    description: 'Maharashtra health insurance scheme for eligible families requiring hospitalization support.',
+    state: 'Maharashtra',
+    benefits: ['Cashless treatment at empanelled hospitals', 'Coverage for notified procedures'],
+    eligibilityRules: {
+      summary: 'For Maharashtra families meeting ration card and beneficiary criteria.',
+      criteria: ['Applicant should be a Maharashtra resident', 'Household should hold eligible ration card or beneficiary category', 'Hospital should be empanelled'],
+    },
+    requiredDocuments: ['Aadhaar card', 'Eligible ration card', 'Residence proof', 'Medical documents'],
+    applicationSteps: ['Check eligible hospital', 'Visit Aarogyamitra desk', 'Submit card and medical records', 'Complete pre-authorization'],
+    officialWebsite: 'https://www.jeevandayee.gov.in/',
+    isCentralScheme: false,
+    incomeLimit: 100000,
+  },
+  {
+    name: 'Maharashtra Lek Ladki Yojana',
+    slug: 'maharashtra-lek-ladki-yojana',
+    category: 'Women and Child',
+    description: 'Financial assistance scheme supporting girl children from eligible Maharashtra families across life stages.',
+    state: 'Maharashtra',
+    benefits: ['Stage-wise financial assistance for girl child', 'Support for education continuity'],
+    eligibilityRules: {
+      summary: 'For eligible girl children from Maharashtra families meeting income and category rules.',
+      criteria: ['Girl child should be a Maharashtra resident', 'Family should meet income/category rules', 'Birth and education documents are required'],
+    },
+    requiredDocuments: ['Birth certificate', 'Aadhaar card', 'Income certificate', 'Residence proof', 'Bank account details'],
+    applicationSteps: ['Apply through local Women and Child Development office', 'Submit family and child documents', 'Complete verification', 'Receive benefit as per stage'],
+    officialWebsite: 'https://womenchild.maharashtra.gov.in/',
+    isCentralScheme: false,
+    gender: 'Female',
+    incomeLimit: 100000,
+  },
+  {
+    name: 'Maharashtra Rajarshi Shahu Maharaj Scholarship',
+    slug: 'maharashtra-rajarshi-shahu-maharaj-scholarship',
+    category: 'Education',
+    description: 'Tuition and exam fee support for eligible Maharashtra students pursuing higher education.',
+    state: 'Maharashtra',
+    benefits: ['Tuition fee assistance', 'Exam fee assistance', 'Support for higher education affordability'],
+    eligibilityRules: {
+      summary: 'For eligible Maharashtra students meeting income and admission criteria.',
+      criteria: ['Applicant should be a Maharashtra domicile student', 'Admission should be in an eligible course', 'Family income should be within limit'],
+    },
+    requiredDocuments: educationDocuments.concat(['Domicile certificate']),
+    applicationSteps: ['Register on MahaDBT', 'Select scholarship scheme', 'Upload academic and income documents', 'Submit for institute verification'],
+    officialWebsite: 'https://mahadbt.maharashtra.gov.in/',
+    isCentralScheme: false,
+    incomeLimit: 800000,
+    student: true,
+    occupation: ['Student'],
+  },
+  {
+    name: 'Post Matric Scholarship to VJNT Students Maharashtra',
+    slug: 'post-matric-scholarship-vjnt-maharashtra',
+    category: 'Education',
+    description: 'Post-matric scholarship support for eligible VJNT students in Maharashtra.',
+    state: 'Maharashtra',
+    benefits: ['Maintenance allowance', 'Tuition and exam fee support as per rules'],
+    eligibilityRules: {
+      summary: 'For VJNT category students studying post-matric courses.',
+      criteria: ['Applicant should belong to VJNT category', 'Applicant should be a Maharashtra domicile student', 'Income limit should be satisfied'],
+    },
+    requiredDocuments: educationDocuments.concat(['Caste certificate', 'Caste validity certificate', 'Domicile certificate']),
+    applicationSteps: ['Register on MahaDBT', 'Choose VJNT scholarship', 'Upload caste and academic documents', 'Submit through institute'],
+    officialWebsite: 'https://mahadbt.maharashtra.gov.in/',
+    isCentralScheme: false,
+    incomeLimit: 150000,
+    student: true,
+    caste: ['VJNT'],
+    occupation: ['Student'],
+  },
+  {
+    name: 'Dr. Panjabrao Deshmukh Hostel Maintenance Allowance',
+    slug: 'dr-panjabrao-deshmukh-hostel-maintenance-allowance',
+    category: 'Education',
+    description: 'Hostel maintenance allowance for eligible Maharashtra students from economically weaker backgrounds.',
+    state: 'Maharashtra',
+    benefits: ['Hostel maintenance allowance', 'Support for students staying away from home'],
+    eligibilityRules: {
+      summary: 'For eligible Maharashtra students admitted to professional or higher education courses.',
+      criteria: ['Applicant should be a Maharashtra student', 'Applicant should meet income or category conditions', 'Hostel or accommodation proof may be required'],
+    },
+    requiredDocuments: educationDocuments.concat(['Hostel certificate', 'Domicile certificate']),
+    applicationSteps: ['Apply on MahaDBT', 'Upload hostel and academic documents', 'Submit application via institute', 'Track approval status'],
+    officialWebsite: 'https://mahadbt.maharashtra.gov.in/',
+    isCentralScheme: false,
+    incomeLimit: 800000,
+    student: true,
+    occupation: ['Student'],
+  },
+  {
+    name: 'Bal Sangopan Yojana Maharashtra',
+    slug: 'bal-sangopan-yojana-maharashtra',
+    category: 'Women and Child',
+    description: 'Child care assistance for vulnerable children in Maharashtra who need family-based support.',
+    state: 'Maharashtra',
+    benefits: ['Monthly financial assistance for child care', 'Support through child welfare channels'],
+    eligibilityRules: {
+      summary: 'For children from vulnerable families as verified by authorities.',
+      criteria: ['Child should be resident of Maharashtra', 'Family vulnerability should be verified', 'Guardian documents should be submitted'],
+    },
+    requiredDocuments: ['Child birth certificate', 'Guardian Aadhaar card', 'Residence proof', 'Bank account details', 'Vulnerability proof'],
+    applicationSteps: ['Contact district women and child development office', 'Submit child and guardian documents', 'Complete field verification', 'Receive approved assistance'],
+    officialWebsite: 'https://womenchild.maharashtra.gov.in/',
+    isCentralScheme: false,
+    maximumAge: 18,
+  },
+  {
+    name: 'Sanjay Gandhi Niradhar Anudan Yojana',
+    slug: 'sanjay-gandhi-niradhar-anudan-yojana',
+    category: 'Social Welfare',
+    description: 'Financial assistance for destitute, widowed, disabled, and vulnerable people in Maharashtra.',
+    state: 'Maharashtra',
+    benefits: ['Monthly financial assistance', 'Support for vulnerable citizens without adequate support'],
+    eligibilityRules: {
+      summary: 'For Maharashtra residents who are destitute, widowed, disabled, or otherwise vulnerable as per rules.',
+      criteria: ['Applicant should be Maharashtra resident', 'Income should be within limit', 'Relevant vulnerability proof is required'],
+    },
+    requiredDocuments: ['Aadhaar card', 'Income certificate', 'Residence proof', 'Bank account details', 'Widow or disability certificate if applicable'],
+    applicationSteps: ['Apply through local tehsil or Setu office', 'Submit income and status documents', 'Complete verification', 'Track approval with local office'],
+    officialWebsite: 'https://sjsa.maharashtra.gov.in/',
+    isCentralScheme: false,
+    incomeLimit: 21000,
+    widow: true,
+    disability: true,
+  },
+  {
+    name: 'Shravanbal Seva Rajya Nivruttivetan Yojana',
+    slug: 'shravanbal-seva-rajya-nivruttivetan-yojana',
+    category: 'Pension',
+    description: 'Old age pension support for eligible senior citizens in Maharashtra.',
+    state: 'Maharashtra',
+    benefits: ['Monthly pension assistance', 'Support for elderly citizens from low-income households'],
+    eligibilityRules: {
+      summary: 'For Maharashtra senior citizens who meet age and income criteria.',
+      criteria: ['Applicant should be at least 65 years old', 'Applicant should be Maharashtra resident', 'Income should be within prescribed limit'],
+    },
+    requiredDocuments: ['Age proof', 'Aadhaar card', 'Income certificate', 'Residence proof', 'Bank account details'],
+    applicationSteps: ['Apply at tehsil or Setu office', 'Submit age, income, and residence documents', 'Complete verification', 'Receive pension through bank account'],
+    officialWebsite: 'https://sjsa.maharashtra.gov.in/',
+    isCentralScheme: false,
+    minimumAge: 65,
+    incomeLimit: 21000,
+  },
+  {
+    name: 'Maharashtra State Disability Pension Scheme',
+    slug: 'maharashtra-state-disability-pension-scheme',
+    category: 'Disability Support',
+    description: 'Pension assistance for eligible persons with disabilities in Maharashtra.',
+    state: 'Maharashtra',
+    benefits: ['Monthly pension support', 'Financial assistance for eligible disabled citizens'],
+    eligibilityRules: {
+      summary: 'For Maharashtra residents with certified disability and income within limits.',
+      criteria: ['Applicant should have disability certificate', 'Applicant should be Maharashtra resident', 'Income should be within prescribed limit'],
+    },
+    requiredDocuments: ['Disability certificate', 'Aadhaar card', 'Income certificate', 'Residence proof', 'Bank account details'],
+    applicationSteps: ['Apply through local social welfare office', 'Submit disability and income documents', 'Complete verification', 'Track pension approval'],
+    officialWebsite: 'https://sjsa.maharashtra.gov.in/',
+    isCentralScheme: false,
+    disability: true,
+    incomeLimit: 21000,
+  },
+  {
+    name: 'Maharashtra Farmer Accident Insurance Scheme',
+    slug: 'maharashtra-farmer-accident-insurance-scheme',
+    category: 'Agriculture',
+    description: 'Accident insurance support for eligible farmers and their families in Maharashtra.',
+    state: 'Maharashtra',
+    benefits: ['Accident insurance coverage', 'Financial support to family in case of accidental death or disability'],
+    eligibilityRules: {
+      summary: 'For eligible Maharashtra farmers with required land or farmer records.',
+      criteria: ['Applicant should be a Maharashtra farmer', 'Accident claim should meet scheme rules', 'Land or farmer records should be available'],
+    },
+    requiredDocuments: [...farmerDocuments, 'Accident report', 'Medical or death certificate if applicable'],
+    applicationSteps: ['Report accident to authorities', 'Collect claim documents', 'Submit application through agriculture office', 'Complete insurer verification'],
+    officialWebsite: 'https://krishi.maharashtra.gov.in/',
+    isCentralScheme: false,
+    farmer: true,
+    occupation: ['Farmer'],
+  },
+  {
+    name: 'Maharashtra Chief Minister Employment Generation Programme',
+    slug: 'maharashtra-chief-minister-employment-generation-programme',
+    category: 'Entrepreneurship',
+    description: 'Credit-linked subsidy support for new micro and small enterprises in Maharashtra.',
+    state: 'Maharashtra',
+    benefits: ['Margin money subsidy', 'Bank loan support for new enterprises', 'Employment generation support'],
+    eligibilityRules: {
+      summary: 'For eligible Maharashtra residents setting up new enterprises.',
+      criteria: ['Applicant should be Maharashtra resident', 'Applicant should be at least 18 years old', 'Project should meet CMEGP norms'],
+    },
+    requiredDocuments: [...identityDocuments, 'Domicile certificate', 'Project report', 'Education proof'],
+    applicationSteps: ['Register on CMEGP portal', 'Submit project report and KYC', 'Bank appraisal and interview', 'Receive sanction and subsidy as per rules'],
+    officialWebsite: 'https://maha-cmegp.gov.in/',
+    isCentralScheme: false,
+    minimumAge: 18,
+    occupation: ['Business', 'Entrepreneur', 'Self-employed'],
+  },
+  {
+    name: 'Maharashtra Antyodaya Anna Yojana',
+    slug: 'maharashtra-antyodaya-anna-yojana',
+    category: 'Food Security',
+    description: 'Subsidized food grain support for the poorest eligible households through the public distribution system.',
+    state: 'Maharashtra',
+    benefits: ['Highly subsidized food grains', 'Priority food security support'],
+    eligibilityRules: {
+      summary: 'For poorest households identified under Antyodaya category.',
+      criteria: ['Household should be identified as Antyodaya eligible', 'Valid ration card is required', 'Residence and family details should be verified'],
+    },
+    requiredDocuments: ['Ration card', 'Aadhaar cards of family members', 'Residence proof', 'Income or vulnerability proof'],
+    applicationSteps: ['Apply through ration office', 'Submit family and income details', 'Complete verification', 'Receive Antyodaya ration card benefits'],
+    officialWebsite: 'https://mahafood.gov.in/',
+    isCentralScheme: false,
+    incomeLimit: 21000,
+  },
+  {
+    name: 'Maharashtra Gharkul Yojana',
+    slug: 'maharashtra-gharkul-yojana',
+    category: 'Housing',
+    description: 'Housing assistance for eligible Maharashtra families from weaker and backward sections.',
+    state: 'Maharashtra',
+    benefits: ['Financial assistance for house construction', 'Support for eligible rural and weaker section households'],
+    eligibilityRules: {
+      summary: 'For eligible Maharashtra households without adequate housing.',
+      criteria: ['Applicant should be Maharashtra resident', 'Applicant should not own adequate pucca house', 'Category and income rules should be satisfied'],
+    },
+    requiredDocuments: [...incomeDocuments, 'Domicile certificate', 'Caste certificate if applicable', 'Land or property documents'],
+    applicationSteps: ['Apply through local body or housing department channel', 'Submit income and residence documents', 'Complete field verification', 'Receive assistance as per approval'],
+    officialWebsite: 'https://housing.maharashtra.gov.in/',
+    isCentralScheme: false,
+    incomeLimit: 120000,
+    caste: ['SC', 'ST', 'OBC', 'VJNT', 'SBC'],
+  },
+  {
+    name: 'Maharashtra Krushi Yantrikikaran Yojana',
+    slug: 'maharashtra-krushi-yantrikikaran-yojana',
+    category: 'Agriculture',
+    description: 'Farm mechanization subsidy support for eligible Maharashtra farmers purchasing approved equipment.',
+    state: 'Maharashtra',
+    benefits: ['Subsidy on approved farm machinery', 'Support for productivity and mechanization'],
+    eligibilityRules: {
+      summary: 'For Maharashtra farmers buying eligible agricultural equipment.',
+      criteria: ['Applicant should be a Maharashtra farmer', 'Equipment should be approved under scheme norms', 'Purchase and subsidy process should follow department rules'],
+    },
+    requiredDocuments: [...farmerDocuments, 'Quotation for machinery', 'Caste certificate if applicable'],
+    applicationSteps: ['Apply through agriculture department portal', 'Select equipment category', 'Submit farmer and quotation details', 'Complete purchase and subsidy claim process'],
+    officialWebsite: 'https://mahadbt.maharashtra.gov.in/',
+    isCentralScheme: false,
+    farmer: true,
+    occupation: ['Farmer'],
+  },
+  {
+    name: 'Maharashtra Eklavya Scholarship',
+    slug: 'maharashtra-eklavya-scholarship',
+    category: 'Education',
+    description: 'Scholarship support for eligible postgraduate students in Maharashtra.',
+    state: 'Maharashtra',
+    benefits: ['Scholarship assistance for postgraduate study', 'Support for meritorious students from eligible income groups'],
+    eligibilityRules: {
+      summary: 'For Maharashtra postgraduate students meeting marks and income criteria.',
+      criteria: ['Applicant should be a Maharashtra domicile student', 'Applicant should be enrolled in eligible postgraduate course', 'Academic and income criteria should be met'],
+    },
+    requiredDocuments: educationDocuments.concat(['Domicile certificate', 'Admission receipt']),
+    applicationSteps: ['Register on MahaDBT', 'Choose Eklavya Scholarship', 'Upload academic and income documents', 'Submit for institute verification'],
+    officialWebsite: 'https://mahadbt.maharashtra.gov.in/',
+    isCentralScheme: false,
+    incomeLimit: 75000,
+    student: true,
+    occupation: ['Student'],
+  },
+  {
+    name: 'Maharashtra Widow Pension Scheme',
+    slug: 'maharashtra-widow-pension-scheme',
+    category: 'Pension',
+    description: 'Financial assistance for eligible widowed women in Maharashtra.',
+    state: 'Maharashtra',
+    benefits: ['Monthly pension support', 'Social security assistance for widowed women'],
+    eligibilityRules: {
+      summary: 'For widowed Maharashtra women meeting income and residence conditions.',
+      criteria: ['Applicant should be a widow', 'Applicant should be Maharashtra resident', 'Income should be within prescribed limit'],
+    },
+    requiredDocuments: ['Aadhaar card', 'Husband death certificate', 'Income certificate', 'Residence proof', 'Bank account details'],
+    applicationSteps: ['Apply through tehsil or social welfare office', 'Submit widow and income documents', 'Complete verification', 'Receive pension through bank account'],
+    officialWebsite: 'https://sjsa.maharashtra.gov.in/',
+    isCentralScheme: false,
+    gender: 'Female',
+    widow: true,
+    incomeLimit: 21000,
+  },
+  {
+    name: 'Maharashtra Construction Worker Welfare Scheme',
+    slug: 'maharashtra-construction-worker-welfare-scheme',
+    category: 'Labour Welfare',
+    description: 'Welfare benefits for registered building and construction workers in Maharashtra.',
+    state: 'Maharashtra',
+    benefits: ['Education assistance for children', 'Health and maternity support', 'Accident and pension-related welfare benefits as applicable'],
+    eligibilityRules: {
+      summary: 'For registered construction workers meeting board requirements.',
+      criteria: ['Applicant should be a construction worker', 'Worker registration should be active', 'Contribution and work-day rules should be satisfied'],
+    },
+    requiredDocuments: ['Aadhaar card', 'Worker registration proof', 'Bank account details', 'Employment certificate', 'Residence proof'],
+    applicationSteps: ['Register with construction worker welfare board', 'Submit employment proof', 'Apply for relevant benefit', 'Track approval through board process'],
+    officialWebsite: 'https://mahabocw.in/',
+    isCentralScheme: false,
+    minimumAge: 18,
+    occupation: ['Worker', 'Construction Worker', 'Labourer'],
+  },
+];
+
+async function seed() {
+  await connectDatabase();
+
+  if (mongoose.connection.readyState !== 1) {
+    throw new Error('MongoDB connection is required for seeding schemes');
+  }
+
+  const operations = schemes.map((scheme) => ({
+    updateOne: {
+      filter: { slug: scheme.slug },
+      update: { $set: { ...scheme, documents: scheme.documents ?? scheme.requiredDocuments } },
+      upsert: true,
+    },
+  }));
+
+  const result = await Scheme.bulkWrite(operations);
+  console.log(
+    `[seed] Schemes ready. matched=${result.matchedCount} upserted=${result.upsertedCount} modified=${result.modifiedCount}`,
+  );
+  await mongoose.disconnect();
+  process.exit(0);
+}
+
+seed().catch(async (error) => {
+  console.error('[seed] Failed', error);
+  await mongoose.disconnect();
+  process.exit(1);
+});
